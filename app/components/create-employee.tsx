@@ -92,8 +92,20 @@ export function CreateEmployeeAccount() {
         setTxStatus(`Please select all 3 dates for ${emp.name || 'employee'}.`);
         return;
       }
-      if (isNaN(Number(emp.totalAmount)) || Number(emp.totalAmount) <= 0) {
-        setTxStatus("Token amount must be a positive number.");
+      const start = new Date(emp.startTime).getTime();
+      const cliff = new Date(emp.cliffTime).getTime();
+      const end = new Date(emp.endTime).getTime();
+      if (start >= end) {
+        setTxStatus(`The end time must be after the start time for ${emp.name || 'employee'}.`);
+        return;
+      }
+      if (cliff < start || cliff > end) {
+        setTxStatus(`The cliff must fall between the start and end times for ${emp.name || 'employee'}.`);
+        return;
+      }
+      // The program stores the token's smallest unit, so fractions are not valid.
+      if (!/^\d+$/.test(emp.totalAmount) || BigInt(emp.totalAmount) === 0n) {
+        setTxStatus("Token amount must be a whole number above zero.");
         return;
       }
     }
@@ -122,7 +134,7 @@ export function CreateEmployeeAccount() {
         });
 
         return await getCreateEmployeeAccountInstructionAsync({
-          owner: wallet.account as any as TransactionSigner,
+          owner: wallet.account as unknown as TransactionSigner,
           beneficiary: emp.beneficiary.trim() as Address,
           vestingAccount: vestingAccountAddress,
           employeeAccount: employeeAccountAddress,
@@ -142,7 +154,7 @@ export function CreateEmployeeAccount() {
 
       setTxStatus(`Success! Added ${employees.length} employees. Signature: ${signature.slice(0, 16)}...`);
       setEmployees([{ id: crypto.randomUUID(), name: "", beneficiary: "", startTime: "", endTime: "", cliffTime: "", totalAmount: "" }]);
-    } catch (err: any) {
+    } catch (err) {
       setTxStatus(formatSolanaError(err));
     }
   };

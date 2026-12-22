@@ -24,7 +24,7 @@ export function CreateMint() {
             Copy
           </button>
         </div>
-        <p className="text-xs text-green-600 mt-2">✓ Copy this address to use in "Create Vesting Account" below</p>
+        <p className="text-xs text-green-600 mt-2">✓ Copy this address to use in &quot;Create Vesting Account&quot; below</p>
       </div>
     </div>
   );

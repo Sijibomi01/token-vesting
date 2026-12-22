@@ -1,15 +1,11 @@
 "use client";
 
 import { useState, useCallback } from "react";
-import { useWalletConnection } from "@solana/react-hooks";
-import { getProgramDerivedAddress, getUtf8Encoder } from "@solana/kit";
-import { VESTING_PROGRAM_ADDRESS, decodeEmployeeAccount, type EmployeeAccount } from "../generated/vesting";
-import { rpc } from "../config/solana";
+import { fetchCompanyEmployees, type EmployeeRecord } from "../utils/employees";
 
 export function ClaimTracker() {
-  const { status } = useWalletConnection();
   const [companyName, setCompanyName] = useState("");
-  const [employees, setEmployees] = useState<{ address: string; data: EmployeeAccount }[]>([]);
+  const [employees, setEmployees] = useState<EmployeeRecord[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -20,36 +16,10 @@ export function ClaimTracker() {
     setIsLoading(true);
     setError(null);
     try {
-      const [vestingAccountAddress] = await getProgramDerivedAddress({
-        programAddress: VESTING_PROGRAM_ADDRESS,
-        seeds: [getUtf8Encoder().encode(trimmed)],
-      });
-
-      const response = await rpc.getProgramAccounts(VESTING_PROGRAM_ADDRESS, {
-        filters: [
-          { memcmp: { offset: 64n, bytes: vestingAccountAddress as any, encoding: 'base58' } }
-        ],
-        encoding: 'base64'
-      }).send();
-
-      const rawAccounts = (response as any).value || response;
-
-      const decoded = (rawAccounts as any[]).map(acc => {
-        try {
-          return {
-            address: acc.pubkey,
-            data: decodeEmployeeAccount(acc.account as any).data
-          };
-        } catch (e) {
-          return null;
-        }
-      }).filter(item => item !== null) as { address: string; data: EmployeeAccount }[];
-
-      decoded.sort((a, b) => a.data.name.localeCompare(b.data.name));
-
+      const decoded = await fetchCompanyEmployees(trimmed);
       setEmployees(decoded);
       if (decoded.length === 0) setError("No employees found for this company.");
-    } catch (err: any) {
+    } catch (err) {
       console.error("Fetch failed:", err);
       setError("Could not load employee list. Check the company name.");
     } finally {
@@ -57,7 +27,7 @@ export function ClaimTracker() {
     }
   }, [companyName]);
 
-  const calculateClaimRate = (emp: { data: EmployeeAccount }) => {
+  const calculateClaimRate = (emp: EmployeeRecord) => {
     const claimed = Number(emp.data.totalWithdrawn);
     const total = Number(emp.data.totalAmount);
     return total > 0 ? Math.round((claimed / total) * 100) : 0;

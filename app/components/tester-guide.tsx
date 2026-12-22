@@ -58,7 +58,7 @@ export function TesterGuide() {
 
       <div className="rounded-xl bg-amber-50 p-4 border border-amber-200">
         <p className="text-amber-800 text-xs font-medium">
-          <strong>Note:</strong> Since this is a public demo, every company name must be unique on the blockchain! If "Deepmind" is taken, try "Deepmind-1".
+          <strong>Note:</strong> Since this is a public demo, every company name must be unique on the blockchain! If &quot;Acme&quot; is taken, try &quot;Acme-1&quot;.
         </p>
       </div>
     </div>
