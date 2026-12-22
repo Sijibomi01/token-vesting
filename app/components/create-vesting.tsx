@@ -29,7 +29,7 @@ export function CreateVestingAccount() {
       setCreatedAddresses(null);
 
       const instruction = await getCreateVestingAccountInstructionAsync({
-        signer: wallet.account as any as TransactionSigner,
+        signer: wallet.account as unknown as TransactionSigner,
         mint: trimmedMint as Address,
         companyName: trimmedCompany,
       });
@@ -50,7 +50,7 @@ export function CreateVestingAccount() {
       setTxStatus(`✅ Success! Signature: ${signature.slice(0, 20)}...`);
       setCreatedAddresses({ vesting: vestingAddress, treasury: treasuryAddress });
       setMintAddress("");
-    } catch (err: any) {
+    } catch (err) {
       console.error("Vesting creation error:", err);
       setTxStatus(formatSolanaError(err));
       setCreatedAddresses(null);

@@ -1,19 +1,12 @@
 "use client";
 
 import { useState, useCallback } from "react";
-import { useWalletConnection } from "@solana/react-hooks";
-import { getProgramDerivedAddress, getUtf8Encoder } from "@solana/kit";
-import {
-  VESTING_PROGRAM_ADDRESS,
-  decodeEmployeeAccount,
-  type EmployeeAccount,
-} from "../generated/vesting";
-import { rpc } from "../config/solana";
+import { fetchCompanyEmployees, type EmployeeRecord } from "../utils/employees";
 
 export function EmployeeExplorer() {
-  const { status } = useWalletConnection();
   const [companyName, setCompanyName] = useState("");
-  const [employees, setEmployees] = useState<{ address: string; data: EmployeeAccount }[]>([]);
+  const [employees, setEmployees] = useState<EmployeeRecord[]>([]);
+  const [loadedAt, setLoadedAt] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -24,49 +17,13 @@ export function EmployeeExplorer() {
     setIsLoading(true);
     setError(null);
     try {
-      // 1. Derive Company PDA
-      const [vestingAccountAddress] = await getProgramDerivedAddress({
-        programAddress: VESTING_PROGRAM_ADDRESS,
-        seeds: [getUtf8Encoder().encode(trimmed)],
-      });
-
-      // 2. Fetch all EmployeeAccounts using getProgramAccounts with filters
-      // Offset 64 is the vestingAccount field in EmployeeAccount (8 discriminator + 32 beneficiary + 8 start + 8 end + 8 cliff)
-      const response = await rpc.getProgramAccounts(VESTING_PROGRAM_ADDRESS, {
-        filters: [
-          { memcmp: { offset: 64n, bytes: vestingAccountAddress as any, encoding: 'base58' } }
-        ],
-        encoding: 'base64'
-      }).send();
-
-      // In Kit v2, response is often the array itself or .value depending on how it's called
-      // Given the lint error 'Property value does not exist', let's fix it by checking the actual return
-      const rawAccounts = (response as any).value || response;
-
-      const decoded = (rawAccounts as any[]).map(acc => {
-        try {
-          return {
-            address: acc.pubkey,
-            data: decodeEmployeeAccount(acc.account as any).data
-          };
-        } catch (e) {
-          console.warn("Legacy account found at", acc.pubkey);
-          return null;
-        }
-      }).filter(item => item !== null) as { address: string; data: EmployeeAccount }[];
-
-      // Sort by Name
-      decoded.sort((a, b) => a.data.name.localeCompare(b.data.name));
-
+      const decoded = await fetchCompanyEmployees(trimmed);
       setEmployees(decoded);
+      setLoadedAt(Date.now());
       if (decoded.length === 0) setError("No employees found (or all existing accounts are from an older version). Please create a new company/employee.");
-    } catch (err: any) {
+    } catch (err) {
       console.error("Fetch failed:", err);
-      if (err.message?.includes("decode")) {
-         setError("Version Mismatch: Some accounts use an old format. Please create a new company for testing.");
-      } else {
-         setError("Could not load employee list. check the company name.");
-      }
+      setError("Could not load employee list. Check the company name.");
     } finally {
       setIsLoading(false);
     }
@@ -114,7 +71,7 @@ export function EmployeeExplorer() {
             <tbody className="divide-y divide-border-low">
               {employees.map((emp) => {
                 const isFullyClaimed = emp.data.totalWithdrawn >= emp.data.totalAmount;
-                const hasReachedCliff = Number(emp.data.cliffTime) * 1000 < Date.now();
+                const hasReachedCliff = Number(emp.data.cliffTime) * 1000 < loadedAt;
                 
                 return (
                   <tr key={emp.address} className="group hover:bg-foreground/[0.01]">
