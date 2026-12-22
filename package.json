@@ -4,16 +4,17 @@
     "anchor-build": "cd anchor && anchor build",
     "anchor-test": "cd anchor && anchor test --skip-deploy",
     "build": "next build",
-    "ci": "npm run build && npm run lint && npm run format:check",
+    "ci": "npm run lint && npm run build && npm test",
     "codama:js": "codama run js",
     "dev": "next dev",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "lint": "eslint",
+    "lint": "eslint app",
     "setup": "npm run anchor-build && npm run codama:js",
-    "start": "next start"
+    "start": "next start",
+    "test": "cd anchor && mocha -r tsx tests/bankruntest.ts --timeout 60000"
   },
-  "description": "Next.js, Tailwind, @solana/react-hooks, Anchor vault program",
+  "description": "Solana token vesting with an Anchor program and a Next.js client",
   "keywords": [
     "anchor",
     "kit",
@@ -26,37 +27,38 @@
   "version": "0.0.0",
   "private": true,
   "dependencies": {
-    "@coral-xyz/anchor": "^0.32.1",
-    "@solana-program/token-2022": "^0.6.1",
     "@solana/client": "^1.2.0",
     "@solana/kit": "^5.1.0",
     "@solana/react-hooks": "^1.1.5",
-    "@solana/spl-token": "^0.4.14",
-    "@solana/sysvars": "^5.4.0",
-    "anchor-bankrun": "^0.5.0",
-    "i": "^0.3.7",
-    "next": "16.0.10",
+    "next": "16.5.3",
     "react": "19.2.3",
-    "react-dom": "19.2.3",
-    "solana-bankrun": "^0.3.0",
-    "spl-token-bankrun": "^0.2.5",
-    "ws": "^8.18.3"
+    "react-dom": "19.2.3"
   },
   "devDependencies": {
     "@codama/nodes-from-anchor": "^1.3.8",
     "@codama/renderers-js": "^1.5.5",
+    "@coral-xyz/anchor": "^0.32.1",
+    "@solana/spl-token": "^0.4.14",
     "@tailwindcss/postcss": "^4",
     "@types/mocha": "^10.0.10",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "anchor-bankrun": "^0.5.0",
     "codama": "^1.5.0",
     "eslint": "^9",
-    "eslint-config-next": "16.0.10",
+    "eslint-config-next": "16.5.3",
     "mocha": "^11.7.5",
     "prettier": "^3.6.2",
+    "solana-bankrun": "^0.3.0",
+    "spl-token-bankrun": "^0.2.5",
     "tailwindcss": "^4",
     "tsx": "^4.21.0",
     "typescript": "^5"
+  },
+  "overrides": {
+    "anchor-bankrun": {
+      "@coral-xyz/anchor": "$@coral-xyz/anchor"
+    }
   }
 }

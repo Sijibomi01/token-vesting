@@ -256,6 +256,10 @@
         {
           "name": "total_withdrawn",
           "type": "u64"
+        },
+        {
+          "name": "name",
+          "type": "string"
         }
       ]
     },
@@ -424,6 +428,10 @@
           {
             "name": "total_withdrawn",
             "type": "u64"
+          },
+          {
+            "name": "name",
+            "type": "string"
           },
           {
             "name": "bump",

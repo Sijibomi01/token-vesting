@@ -12,7 +12,7 @@ export function ClaimTokens() {
   const { send, isSending } = useSendTransaction();
   const [companyName, setCompanyName] = useState("");
   const [txStatus, setTxStatus] = useState<string | null>(null);
-  const [employeeData, setEmployeeData] = useState<{ address: string; data: EmployeeAccount; vestingAddress: string } | null>(null);
+  const [employeeData, setEmployeeData] = useState<{ address: string; data: EmployeeAccount; vestingAddress: string; checkedAt: number } | null>(null);
   const [isChecking, setIsChecking] = useState(false);
 
   const calculateVested = useCallback((data: EmployeeAccount) => {
@@ -68,10 +68,11 @@ export function ClaimTokens() {
       setEmployeeData({
         address: employeeAccountAddress,
         data: employeeAccount.data,
-        vestingAddress: vestingAccountAddress
+        vestingAddress: vestingAccountAddress,
+        checkedAt: Date.now(),
       });
       setTxStatus(null);
-    } catch (err: any) {
+    } catch (err) {
       console.error("Status check failed:", err);
       setTxStatus(formatSolanaError(err));
     } finally {
@@ -89,7 +90,7 @@ export function ClaimTokens() {
       if (!vestingAccount.exists) throw new Error("Vesting account disappeared.");
 
       const instruction = await getClaimTokensInstructionAsync({
-        beneficiary: wallet.account as any as TransactionSigner,
+        beneficiary: wallet.account as unknown as TransactionSigner,
         companyName: companyName.trim(),
         mint: vestingAccount.data.mint,
         treasuryTokenAccount: vestingAccount.data.treasuryTokenAccount,
@@ -102,7 +103,7 @@ export function ClaimTokens() {
 
       setTxStatus(`✅ Tokens claimed! Signature: ${signature.slice(0, 16)}...`);
       setTimeout(checkStatus, 3000);
-    } catch (err: any) {
+    } catch (err) {
       setTxStatus(formatSolanaError(err));
     }
   }, [wallet, employeeData, companyName, send, checkStatus]);
@@ -156,7 +157,7 @@ export function ClaimTokens() {
               </div>
             </div>
 
-            {Number(employeeData.data.cliffTime) * 1000 > Date.now() ? (
+            {Number(employeeData.data.cliffTime) * 1000 > employeeData.checkedAt ? (
               <div className="rounded-lg bg-amber-50 border border-amber-100 p-3 text-xs text-amber-800">
                 <p className="font-bold uppercase mb-1">⏰ Cliff Period Active</p>
                 <p>Unlock Date: {new Date(Number(employeeData.data.cliffTime) * 1000).toLocaleString()}</p>

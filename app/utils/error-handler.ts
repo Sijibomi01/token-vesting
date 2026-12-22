@@ -1,9 +1,17 @@
-export const formatSolanaError = (err: any): string => {
+type SolanaError = {
+  name?: string;
+  message?: string;
+  cause?: { message?: string };
+  transactionPlanResult?: { simulationResponse?: { logs?: string[] } };
+};
+
+export const formatSolanaError = (error: unknown): string => {
+  const err = (error ?? {}) as SolanaError;
   const message = (err.message || "").toLowerCase();
   const cause = (err.cause?.message || "").toLowerCase();
   const logs = err.transactionPlanResult?.simulationResponse?.logs || [];
   const logString = logs.join("\n").toLowerCase();
-  
+
   // Log for debugging
   console.error("ERROR DETAILS:", {
     name: err.name,
@@ -16,6 +24,12 @@ export const formatSolanaError = (err: any): string => {
   if (logString.includes("0x1770")) {
     return "⏰ Cliff period not reached yet. You must wait until the cliff date to claim tokens.";
   }
+  if (logString.includes("0x1771")) {
+    return "The schedule's dates are not valid. The cliff must fall between the start and the end.";
+  }
+  if (logString.includes("0x1774")) {
+    return "The token amount must be above zero.";
+  }
   if (logString.includes("0x1773")) {
     return "✓ All available tokens have been claimed. Check back later as more tokens vest.";
   }
@@ -27,7 +41,7 @@ export const formatSolanaError = (err: any): string => {
   }
 
   // Insufficient funds
-  if (logString.includes("insufficient funds") || logString.includes("0x1") || message.includes("insufficient")) {
+  if (logString.includes("insufficient funds") || /0x1\b/.test(logString) || message.includes("insufficient")) {
     return "💰 Insufficient SOL for transaction fees. Get devnet SOL from: https://faucet.solana.com";
   }
 

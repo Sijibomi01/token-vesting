@@ -33,6 +33,12 @@ pub mod vesting {
         total_withdrawn: u64,
         name: String,
     ) -> Result<()> {
+        validate_schedule(start_time, cliff_time, end_time)?;
+        require!(total_amount > 0, ErrorCode::InvalidAmount);
+        // Kept as an argument so existing clients still work, but a new schedule
+        // cannot start with tokens already withdrawn.
+        require!(total_withdrawn == 0, ErrorCode::InvalidAmount);
+
         (*ctx.accounts.employee_account) = EmployeeAccount {
             beneficiary: ctx.accounts.beneficiary.key(),
             start_time,
@@ -55,26 +61,12 @@ pub mod vesting {
             return Err(ErrorCode::ClaimNotAvailableYet.into());
         }
 
-        let time_since_start = now.saturating_sub(employee_account.start_time);
-        let total_vesting_time = employee_account
-            .end_time
-            .saturating_sub(employee_account.start_time);
-
-        if total_vesting_time == 0 {
-            return Err(ErrorCode::InvalidVestingPeriod.into());
-        }
-
-        let vested_amount = if now >= employee_account.end_time {
-            employee_account.total_amount
-        } else {
-            match employee_account
-                .total_amount
-                .checked_mul(time_since_start as u64)
-            {
-                Some(product) => product / total_vesting_time as u64,
-                None => return Err(ErrorCode::CalculationOverflow.into()),
-            }
-        };
+        let vested_amount = vested_amount(
+            employee_account.total_amount,
+            employee_account.start_time,
+            employee_account.end_time,
+            now,
+        )?;
 
         let claimable_amount = vested_amount.saturating_sub(employee_account.total_withdrawn);
         if claimable_amount == 0 {
@@ -104,6 +96,33 @@ pub mod vesting {
 
         Ok(())
     }
+}
+
+/// The cliff must fall within a vesting period that has a positive length.
+fn validate_schedule(start: i64, cliff: i64, end: i64) -> Result<()> {
+    require!(start < end, ErrorCode::InvalidVestingPeriod);
+    require!(
+        start <= cliff && cliff <= end,
+        ErrorCode::InvalidVestingPeriod
+    );
+    Ok(())
+}
+
+/// Tokens vested at `now`, growing linearly from `start` to `end`.
+fn vested_amount(total: u64, start: i64, end: i64, now: i64) -> Result<u64> {
+    require!(start < end, ErrorCode::InvalidVestingPeriod);
+    if now <= start {
+        return Ok(0);
+    }
+    if now >= end {
+        return Ok(total);
+    }
+    // 128-bit arithmetic, because total * elapsed can exceed u64 for ordinary
+    // token amounts and would block claims until the period ended.
+    let elapsed = (now as i128 - start as i128) as u128;
+    let duration = (end as i128 - start as i128) as u128;
+    let vested = total as u128 * elapsed / duration;
+    u64::try_from(vested).map_err(|_| error!(ErrorCode::CalculationOverflow))
 }
 
 //Vesting Account
@@ -237,4 +256,53 @@ pub enum ErrorCode {
     CalculationOverflow,
     #[msg("No tokens to claim")]
     NoTokensToClaim,
+    #[msg("The amount must be above zero, with nothing withdrawn yet")]
+    InvalidAmount,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const DAY: i64 = 86_400;
+
+    #[test]
+    fn nothing_is_vested_at_or_before_the_start() {
+        assert_eq!(vested_amount(1_000, 100, 200, 50).unwrap(), 0);
+        assert_eq!(vested_amount(1_000, 100, 200, 100).unwrap(), 0);
+    }
+
+    #[test]
+    fn vests_linearly_and_rounds_down() {
+        assert_eq!(vested_amount(1_000, 0, 100, 25).unwrap(), 250);
+        assert_eq!(vested_amount(10, 0, 3, 1).unwrap(), 3);
+    }
+
+    #[test]
+    fn everything_is_vested_from_the_end() {
+        assert_eq!(vested_amount(1_000, 0, 100, 100).unwrap(), 1_000);
+        assert_eq!(vested_amount(1_000, 0, 100, 5_000).unwrap(), 1_000);
+    }
+
+    #[test]
+    fn large_amounts_do_not_overflow() {
+        let year = 365 * DAY;
+        let half = vested_amount(u64::MAX, 0, 2 * year, year).unwrap();
+        assert_eq!(half, u64::MAX / 2);
+    }
+
+    #[test]
+    fn accepts_a_cliff_within_the_period() {
+        assert!(validate_schedule(0, 0, 100).is_ok());
+        assert!(validate_schedule(0, 50, 100).is_ok());
+        assert!(validate_schedule(0, 100, 100).is_ok());
+    }
+
+    #[test]
+    fn rejects_impossible_schedules() {
+        assert!(validate_schedule(100, 100, 100).is_err());
+        assert!(validate_schedule(200, 150, 100).is_err());
+        assert!(validate_schedule(100, 50, 200).is_err());
+        assert!(validate_schedule(100, 250, 200).is_err());
+    }
 }

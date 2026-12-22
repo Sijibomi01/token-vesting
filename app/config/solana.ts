@@ -33,7 +33,7 @@ export const WSS_ENDPOINT = process.env.NEXT_PUBLIC_WSS_URL || (
 
 // We export these as 'let' so we can update them if the user switches RPC
 export let rpc = createSolanaRpc(RPC_ENDPOINT);
-export let rpcSubscriptions = createSolanaRpcSubscriptions(WSS_ENDPOINT);
+export const rpcSubscriptions = createSolanaRpcSubscriptions(WSS_ENDPOINT);
 
 export let client = createClient({
   endpoint: RPC_ENDPOINT,
